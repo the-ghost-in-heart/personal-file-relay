@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#f4f1eb" />
+    <title>渡口 · 私人文件中转站</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <div class="ambient ambient-one"></div>
+    <div class="ambient ambient-two"></div>
+
+    <main class="page-shell">
+      <section id="login-view" class="login-layout" hidden>
+        <div class="login-intro">
+          <p class="eyebrow">PERSONAL FILE RELAY</p>
+          <h1>文件，在设备之间<br />从容抵达。</h1>
+          <p class="intro-copy">一个只属于你的在线中转站。无需安装客户端，打开浏览器即可上传、整理和取回文件。</p>
+          <div class="device-line" aria-hidden="true">
+            <span>手机</span><i></i><span>云端</span><i></i><span>电脑</span>
+          </div>
+        </div>
+
+        <div class="login-card card">
+          <div class="brand-mark" aria-hidden="true">渡</div>
+          <p class="eyebrow">欢迎回来</p>
+          <h2>进入私人空间</h2>
+          <p class="muted">请输入服务器上设置的访问密码。</p>
+          <form id="login-form">
+            <label for="password">访问密码</label>
+            <div class="password-field">
+              <input id="password" name="password" type="password" minlength="12" autocomplete="current-password" required autofocus />
+              <button id="toggle-password" class="text-button" type="button" aria-label="显示密码">显示</button>
+            </div>
+            <p id="login-error" class="form-error" role="alert"></p>
+            <button id="login-button" class="primary-button full-button" type="submit">进入中转站</button>
+          </form>
+          <p class="security-note"><span aria-hidden="true">◆</span> 密码通过加密连接发送，会话保存在安全 Cookie 中</p>
+        </div>
+      </section>
+
+      <section id="app-view" class="app-layout" hidden>
+        <header class="topbar">
+          <div class="brand">
+            <div class="brand-mark small" aria-hidden="true">渡</div>
+            <div>
+              <p class="brand-name">渡口</p>
+              <p class="brand-subtitle">私人文件中转站</p>
+            </div>
+          </div>
+          <div class="topbar-actions">
+            <button id="refresh-button" class="icon-button" type="button" title="刷新" aria-label="刷新">↻</button>
+            <button id="logout-button" class="quiet-button" type="button">退出</button>
+          </div>
+        </header>
+
+        <div class="workspace">
+          <aside class="side-panel">
+            <div class="storage-card">
+              <div class="storage-heading">
+                <span>存储空间</span>
+                <strong id="storage-percent">—</strong>
+              </div>
+              <div class="progress-track"><div id="storage-progress" class="progress-fill"></div></div>
+              <p id="storage-copy" class="muted">正在读取…</p>
+            </div>
+            <button id="upload-button-side" class="primary-button full-button" type="button">＋ 上传文件</button>
+            <button id="new-folder-button-side" class="secondary-button full-button" type="button">新建文件夹</button>
+            <div class="side-note">
+              <span class="side-note-icon" aria-hidden="true">∞</span>
+              <p><strong>手动管理</strong><br />文件不会自动删除，直到你主动移除。</p>
+            </div>
+          </aside>
+
+          <section class="file-panel card">
+            <div class="file-header">
+              <div>
+                <p class="eyebrow">文件空间</p>
+                <nav id="breadcrumbs" class="breadcrumbs" aria-label="当前路径"></nav>
+              </div>
+              <div class="file-actions">
+                <button id="new-folder-button" class="secondary-button" type="button">新建文件夹</button>
+                <button id="upload-button" class="primary-button" type="button">＋ 上传</button>
+              </div>
+            </div>
+
+            <input id="file-input" type="file" multiple hidden />
+            <div id="drop-zone" class="drop-zone" tabindex="0" role="button">
+              <div class="drop-icon" aria-hidden="true">⇧</div>
+              <div>
+                <strong>拖放文件到这里</strong>
+                <span>或者点击选择，可一次上传多个文件</span>
+              </div>
+            </div>
+
+            <section id="upload-panel" class="upload-panel" hidden aria-live="polite">
+              <div class="upload-copy">
+                <strong id="upload-name">准备上传</strong>
+                <span id="upload-detail">0%</span>
+              </div>
+              <div class="progress-track"><div id="upload-progress" class="progress-fill upload"></div></div>
+            </section>
+
+            <div class="table-heading" aria-hidden="true">
+              <span>名称</span><span>大小</span><span>修改时间</span><span>操作</span>
+            </div>
+            <div id="file-list" class="file-list" aria-live="polite"></div>
+
+            <div id="empty-state" class="empty-state" hidden>
+              <div class="empty-illustration" aria-hidden="true">⌁</div>
+              <h3>这里还是空的</h3>
+              <p>上传第一个文件，开始在设备之间传递。</p>
+              <button id="empty-upload-button" class="primary-button" type="button">选择文件</button>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <div id="dialog-backdrop" class="dialog-backdrop" hidden>
+      <section class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="dialog-title" aria-describedby="dialog-message">
+        <p class="eyebrow">确认操作</p>
+        <h2 id="dialog-title">操作</h2>
+        <p id="dialog-message" class="muted"></p>
+        <form id="dialog-form">
+          <label id="dialog-input-label" for="dialog-input">名称</label>
+          <input id="dialog-input" type="text" maxlength="255" autocomplete="off" />
+          <div class="dialog-actions">
+            <button id="dialog-cancel" class="secondary-button" type="button">取消</button>
+            <button id="dialog-confirm" class="primary-button" type="submit">确认</button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <div id="toast-region" class="toast-region" aria-live="assertive"></div>
+  </body>
+</html>

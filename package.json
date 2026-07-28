@@ -1,0 +1,19 @@
+{
+  "name": "personal-file-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A password-protected personal file relay for phones, tablets, and computers.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "node --watch server.mjs",
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "check": "node --check server.mjs && node --check src/app.mjs && node --check src/file-store.mjs && node --check public/app.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}

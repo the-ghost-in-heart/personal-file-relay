@@ -1,0 +1,28 @@
+name: personal-file-relay
+
+services:
+  file-relay:
+    build: .
+    container_name: personal-file-relay
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      FILE_RELAY_HOST: 0.0.0.0
+      FILE_RELAY_PORT: 8790
+      FILE_RELAY_ROOT: /data
+      FILE_RELAY_SECURE_COOKIE: "true"
+      FILE_RELAY_TRUST_PROXY: "true"
+    ports:
+      - "127.0.0.1:8790:8790"
+    volumes:
+      - relay-data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8790/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  relay-data:
