@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { pipeline } from 'node:stream/promises'
 import { createAuth } from './auth.mjs'
+import { ClipboardStore } from './clipboard-store.mjs'
 import { FileStore, HttpError } from './file-store.mjs'
 
 const defaultPublicDir = resolve(fileURLToPath(new URL('../public', import.meta.url)))
@@ -59,6 +60,7 @@ export async function createApp(config) {
     maxFileBytes: config.maxFileBytes,
     reserveBytes: config.reserveBytes,
   }).initialize()
+  const clipboard = await new ClipboardStore({ root: store.root }).initialize()
   const auth = await createAuth(config)
   const app = express()
 
@@ -80,6 +82,7 @@ export async function createApp(config) {
   })
 
   const smallJson = express.json({ limit: '24kb', type: 'application/json' })
+  const clipboardJson = express.json({ limit: '120kb', type: 'application/json' })
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, service: 'personal-file-relay' })
@@ -108,6 +111,30 @@ export async function createApp(config) {
   )))
 
   app.get('/api/storage', auth.requireSession, jsonRoute(async () => store.storageStatus()))
+
+  app.get('/api/clipboard', auth.requireSession, jsonRoute(async () => clipboard.list()))
+
+  app.post(
+    '/api/clipboard',
+    auth.requireSession,
+    auth.requireCsrf,
+    clipboardJson,
+    jsonRoute(async (req, res) => {
+      const result = await clipboard.create(req.body?.content)
+      res.status(201)
+      return result
+    }),
+  )
+
+  app.delete(
+    '/api/clipboard/:id',
+    auth.requireSession,
+    auth.requireCsrf,
+    jsonRoute(async (req) => {
+      await clipboard.remove(req.params.id)
+      return { ok: true }
+    }),
+  )
 
   app.post(
     '/api/upload',
@@ -199,7 +226,7 @@ export async function createApp(config) {
   return {
     app,
     store,
+    clipboard,
     close: () => auth.close(),
   }
 }
-

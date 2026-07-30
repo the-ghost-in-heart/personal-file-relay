@@ -16,6 +16,8 @@ import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
+export const CLIPBOARD_SYSTEM_DIRECTORY = '.relay-system'
+
 export class HttpError extends Error {
   constructor(status, message, code = 'REQUEST_FAILED') {
     super(message)
@@ -37,8 +39,12 @@ function pathForClient(root, absolutePath) {
   return relative(root, absolutePath).split(sep).join('/')
 }
 
-function hiddenInternalName(name) {
+function interruptedUploadName(name) {
   return name.startsWith('.relay-upload-') || name.startsWith('.relay-replaced-')
+}
+
+function hiddenInternalName(name) {
+  return interruptedUploadName(name) || name === CLIPBOARD_SYSTEM_DIRECTORY
 }
 
 export class FileStore {
@@ -65,8 +71,10 @@ export class FileStore {
       for (const entry of entries) {
         if (entry.isSymbolicLink()) continue
         const target = resolve(current, entry.name)
-        if (hiddenInternalName(entry.name)) {
+        if (interruptedUploadName(entry.name)) {
           await rm(target, { recursive: entry.isDirectory(), force: true })
+        } else if (entry.name === CLIPBOARD_SYSTEM_DIRECTORY) {
+          continue
         } else if (entry.isDirectory()) {
           pending.push(target)
         }

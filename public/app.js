@@ -8,6 +8,10 @@ const elements = {
   loginError: document.querySelector('#login-error'),
   logoutButton: document.querySelector('#logout-button'),
   refreshButton: document.querySelector('#refresh-button'),
+  fileViewButton: document.querySelector('#file-view-button'),
+  clipboardViewButton: document.querySelector('#clipboard-view-button'),
+  fileWorkspace: document.querySelector('#file-workspace'),
+  clipboardWorkspace: document.querySelector('#clipboard-workspace'),
   breadcrumbs: document.querySelector('#breadcrumbs'),
   fileList: document.querySelector('#file-list'),
   emptyState: document.querySelector('#empty-state'),
@@ -20,6 +24,13 @@ const elements = {
   storagePercent: document.querySelector('#storage-percent'),
   storageProgress: document.querySelector('#storage-progress'),
   storageCopy: document.querySelector('#storage-copy'),
+  clipboardForm: document.querySelector('#clipboard-form'),
+  clipboardInput: document.querySelector('#clipboard-input'),
+  clipboardSaveButton: document.querySelector('#clipboard-save-button'),
+  clipboardCharacterCount: document.querySelector('#clipboard-character-count'),
+  clipboardItemCount: document.querySelector('#clipboard-item-count'),
+  clipboardList: document.querySelector('#clipboard-list'),
+  clipboardEmptyState: document.querySelector('#clipboard-empty-state'),
   toastRegion: document.querySelector('#toast-region'),
   dialogBackdrop: document.querySelector('#dialog-backdrop'),
   dialogTitle: document.querySelector('#dialog-title'),
@@ -35,6 +46,7 @@ const state = {
   csrfToken: '',
   currentPath: '',
   uploading: false,
+  view: 'files',
 }
 
 let resolveDialog = null
@@ -107,6 +119,22 @@ function showLogin() {
 function showApp() {
   elements.loginView.hidden = true
   elements.appView.hidden = false
+}
+
+async function switchView(view, { updateHash = true, refresh = true } = {}) {
+  const nextView = view === 'clipboard' ? 'clipboard' : 'files'
+  state.view = nextView
+  const clipboardActive = nextView === 'clipboard'
+  elements.fileWorkspace.hidden = clipboardActive
+  elements.clipboardWorkspace.hidden = !clipboardActive
+  elements.fileViewButton.classList.toggle('active', !clipboardActive)
+  elements.clipboardViewButton.classList.toggle('active', clipboardActive)
+  elements.fileViewButton.setAttribute('aria-selected', String(!clipboardActive))
+  elements.clipboardViewButton.setAttribute('aria-selected', String(clipboardActive))
+  if (updateHash) history.replaceState(null, '', clipboardActive ? '#clipboard' : '#files')
+  if (!refresh) return
+  if (clipboardActive) await loadClipboard()
+  else await loadDirectory()
 }
 
 async function api(path, options = {}) {
@@ -215,6 +243,43 @@ function renderItems(items) {
   }
 }
 
+function clipboardAction(label, handler, danger = false) {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = `clipboard-action${danger ? ' danger' : ''}`
+  button.textContent = label
+  button.addEventListener('click', handler)
+  return button
+}
+
+function renderClipboardItems(items) {
+  elements.clipboardList.replaceChildren()
+  elements.clipboardEmptyState.hidden = items.length !== 0
+  elements.clipboardItemCount.textContent = `${items.length} 条`
+
+  for (const item of items) {
+    const card = document.createElement('article')
+    card.className = 'clipboard-item'
+    const header = document.createElement('header')
+    header.className = 'clipboard-item-header'
+    const meta = document.createElement('span')
+    meta.className = 'clipboard-item-meta'
+    meta.textContent = `${formatDate(item.createdAt)} · ${item.content.length.toLocaleString()} 个字符`
+    const actions = document.createElement('div')
+    actions.className = 'clipboard-item-actions'
+    actions.append(
+      clipboardAction('复制', () => copyClipboardText(item.content)),
+      clipboardAction('删除', () => deleteClipboardItem(item), true),
+    )
+    const content = document.createElement('pre')
+    content.className = 'clipboard-item-content'
+    content.textContent = item.content
+    header.append(meta, actions)
+    card.append(header, content)
+    elements.clipboardList.append(card)
+  }
+}
+
 async function loadStorage() {
   const storage = await api('/api/storage')
   const percent = storage.quotaBytes > 0
@@ -234,6 +299,71 @@ async function loadDirectory(path = state.currentPath) {
     await loadStorage()
   } catch (error) {
     showToast(error.message, 'error')
+  }
+}
+
+async function loadClipboard() {
+  try {
+    const result = await api('/api/clipboard')
+    renderClipboardItems(result.items)
+  } catch (error) {
+    showToast(error.message, 'error')
+  }
+}
+
+async function copyClipboardText(content) {
+  try {
+    if (navigator.clipboard?.writeText && window.isSecureContext) {
+      await navigator.clipboard.writeText(content)
+    } else {
+      const helper = document.createElement('textarea')
+      helper.value = content
+      helper.setAttribute('readonly', '')
+      helper.style.position = 'fixed'
+      helper.style.opacity = '0'
+      document.body.append(helper)
+      helper.select()
+      if (!document.execCommand('copy')) throw new Error('浏览器拒绝复制')
+      helper.remove()
+    }
+    showToast('文字已复制到剪贴板')
+  } catch {
+    showToast('无法自动复制，请长按文字手动复制', 'error')
+  }
+}
+
+async function deleteClipboardItem(item) {
+  const preview = item.content.replace(/\s+/g, ' ').slice(0, 40)
+  const confirmed = await openDialog({
+    title: '删除这段文字？',
+    message: `“${preview}${item.content.length > 40 ? '…' : ''}”将被永久删除。`,
+    confirmLabel: '永久删除',
+    danger: true,
+  })
+  if (!confirmed) return
+  try {
+    await api(`/api/clipboard/${encodeURIComponent(item.id)}`, { method: 'DELETE' })
+    showToast('文字记录已删除')
+    await loadClipboard()
+  } catch (error) {
+    showToast(error.message, 'error')
+  }
+}
+
+async function saveClipboardText() {
+  const content = elements.clipboardInput.value
+  if (!content.trim()) return
+  elements.clipboardSaveButton.disabled = true
+  try {
+    await api('/api/clipboard', { method: 'POST', body: { content } })
+    elements.clipboardInput.value = ''
+    elements.clipboardCharacterCount.textContent = '0 / 100,000'
+    showToast('文字已保存，可在其他设备复制')
+    await loadClipboard()
+  } catch (error) {
+    showToast(error.message, 'error')
+  } finally {
+    elements.clipboardSaveButton.disabled = false
   }
 }
 
@@ -369,7 +499,8 @@ async function initialize() {
     }
     state.csrfToken = session.csrfToken
     showApp()
-    await loadDirectory('')
+    state.currentPath = ''
+    await switchView(location.hash === '#clipboard' ? 'clipboard' : 'files')
   } catch (error) {
     showLogin()
     elements.loginError.textContent = error.message
@@ -388,7 +519,8 @@ elements.loginForm.addEventListener('submit', async (event) => {
     state.csrfToken = session.csrfToken
     elements.password.value = ''
     showApp()
-    await loadDirectory('')
+    state.currentPath = ''
+    await switchView(location.hash === '#clipboard' ? 'clipboard' : 'files')
   } catch (error) {
     elements.loginError.textContent = error.message
   } finally {
@@ -420,7 +552,30 @@ elements.logoutButton.addEventListener('click', async () => {
   showLogin()
 })
 
-elements.refreshButton.addEventListener('click', () => loadDirectory())
+elements.fileViewButton.addEventListener('click', () => switchView('files'))
+elements.clipboardViewButton.addEventListener('click', () => switchView('clipboard'))
+elements.refreshButton.addEventListener('click', () => (
+  state.view === 'clipboard' ? loadClipboard() : loadDirectory()
+))
+elements.clipboardForm.addEventListener('submit', (event) => {
+  event.preventDefault()
+  saveClipboardText()
+})
+elements.clipboardInput.addEventListener('input', () => {
+  elements.clipboardCharacterCount.textContent = `${elements.clipboardInput.value.length.toLocaleString()} / 100,000`
+})
+elements.clipboardInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault()
+    elements.clipboardForm.requestSubmit()
+  }
+})
+window.addEventListener('hashchange', () => {
+  if (!elements.appView.hidden) switchView(location.hash === '#clipboard' ? 'clipboard' : 'files', { updateHash: false })
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && state.view === 'clipboard' && !elements.appView.hidden) loadClipboard()
+})
 for (const id of ['upload-button', 'upload-button-side', 'empty-upload-button']) {
   document.querySelector(`#${id}`).addEventListener('click', () => elements.fileInput.click())
 }

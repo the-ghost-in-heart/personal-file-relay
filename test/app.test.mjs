@@ -84,6 +84,52 @@ test('写操作需要 CSRF 令牌', async () => {
   assert.equal(result.body.code, 'CSRF_FAILED')
 })
 
+test('可以保存、读取和手动删除纯文字记录', async () => {
+  const content = '<script>alert("不会执行")</script>\n手机复制的多行文字'
+  const create = await request('/api/clipboard', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ content }),
+  })
+  assert.equal(create.response.status, 201)
+  assert.equal(create.body.content, content)
+  assert.ok(create.body.id)
+
+  const listing = await request('/api/clipboard')
+  assert.equal(listing.response.status, 200)
+  assert.equal(listing.body.items.length, 1)
+  assert.equal(listing.body.items[0].content, content)
+  assert.equal(listing.body.limits.maxCharacters, 100_000)
+
+  const files = await request('/api/files')
+  assert.deepEqual(files.body.items, [])
+
+  const remove = await request(`/api/clipboard/${create.body.id}`, {
+    method: 'DELETE',
+    headers: { 'X-CSRF-Token': csrfToken },
+  })
+  assert.equal(remove.response.status, 200)
+  assert.deepEqual((await request('/api/clipboard')).body.items, [])
+})
+
+test('拒绝空白和超长文字记录', async () => {
+  const blank = await request('/api/clipboard', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ content: '   \n' }),
+  })
+  assert.equal(blank.response.status, 400)
+  assert.equal(blank.body.code, 'EMPTY_CLIPBOARD_CONTENT')
+
+  const oversized = await request('/api/clipboard', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ content: 'x'.repeat(100_001) }),
+  })
+  assert.equal(oversized.response.status, 413)
+  assert.equal(oversized.body.code, 'CLIPBOARD_TOO_LARGE')
+})
+
 test('可以流式上传、列出和分段下载文件', async () => {
   const upload = await request('/api/upload?path=&name=hello.txt', {
     method: 'POST',
@@ -151,4 +197,3 @@ test('阻止目录穿越和超出单文件上限', async () => {
   assert.equal(tooLarge.response.status, 413)
   assert.equal(tooLarge.body.code, 'FILE_TOO_LARGE')
 })
-

@@ -50,13 +50,17 @@
               <p class="brand-subtitle">私人文件中转站</p>
             </div>
           </div>
+          <nav class="mode-switch" aria-label="中转类型">
+            <button id="file-view-button" class="mode-button active" type="button" aria-selected="true">文件中转</button>
+            <button id="clipboard-view-button" class="mode-button" type="button" aria-selected="false">文字中转</button>
+          </nav>
           <div class="topbar-actions">
             <button id="refresh-button" class="icon-button" type="button" title="刷新" aria-label="刷新">↻</button>
             <button id="logout-button" class="quiet-button" type="button">退出</button>
           </div>
         </header>
 
-        <div class="workspace">
+        <div id="file-workspace" class="workspace">
           <aside class="side-panel">
             <div class="storage-card">
               <div class="storage-heading">
@@ -113,6 +117,44 @@
               <h3>这里还是空的</h3>
               <p>上传第一个文件，开始在设备之间传递。</p>
               <button id="empty-upload-button" class="primary-button" type="button">选择文件</button>
+            </div>
+          </section>
+        </div>
+
+        <div id="clipboard-workspace" class="clipboard-workspace" hidden>
+          <section class="clipboard-compose card">
+            <div class="clipboard-heading">
+              <div>
+                <p class="eyebrow">跨设备剪贴板</p>
+                <h2>粘贴文字，换台设备继续</h2>
+                <p class="muted">内容保存在你的服务器上，不会自动删除。电脑端打开后点击复制即可。</p>
+              </div>
+              <span class="clipboard-symbol" aria-hidden="true">⌘</span>
+            </div>
+            <form id="clipboard-form">
+              <label for="clipboard-input">需要中转的文字</label>
+              <textarea id="clipboard-input" maxlength="100000" placeholder="在手机上长按粘贴文字，也可以输入链接、代码或临时备忘……" required></textarea>
+              <div class="clipboard-form-footer">
+                <span id="clipboard-character-count" class="muted">0 / 100,000</span>
+                <span class="clipboard-shortcut muted">Ctrl / ⌘ + Enter 快速保存</span>
+                <button id="clipboard-save-button" class="primary-button" type="submit">保存到中转站</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="clipboard-history card">
+            <div class="clipboard-list-heading">
+              <div>
+                <p class="eyebrow">已保存文字</p>
+                <h2>最近中转</h2>
+              </div>
+              <span id="clipboard-item-count" class="history-count">0 条</span>
+            </div>
+            <div id="clipboard-list" class="clipboard-list" aria-live="polite"></div>
+            <div id="clipboard-empty-state" class="clipboard-empty-state" hidden>
+              <span aria-hidden="true">“ ”</span>
+              <h3>还没有保存文字</h3>
+              <p>在上方粘贴一段内容，它会出现在所有已登录设备上。</p>
             </div>
           </section>
         </div>
